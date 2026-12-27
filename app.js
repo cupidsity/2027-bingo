@@ -16,13 +16,14 @@
   const bingoStamp = document.getElementById("bingo-stamp");
   const barcode = document.getElementById("barcode");
 
-  const heartImage = Dither.heart();
-  const sparkleImage = Dither.sparkle();
-  document.querySelector(".sparkle-top").style.backgroundImage = `url(${sparkleImage})`;
-  document.querySelector(".sparkle-side").style.backgroundImage = `url(${Dither.sparkle(22, 4)})`;
+  const INKS = ["cobalt", "pink", "red", "purple", "green", "brown"];
+  const inkButtons = [...document.querySelectorAll(".ink")];
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  let heartImage = "";
 
   const blankCard = () => ({
     player: "",
+    ink: "cobalt",
     squares: Array.from({ length: SIZE * SIZE }, (unused, index) => ({ text: "", done: index === FREE })),
   });
 
@@ -47,6 +48,7 @@
 
   const state = load();
   state.squares[FREE].done = true;
+  if (!INKS.includes(state.ink)) state.ink = "cobalt";
   let mode = state.squares.some((square, index) => index !== FREE && square.text) ? "play" : "edit";
   let bingoCount = 0;
   let editing = null;
@@ -125,9 +127,33 @@
     document.getElementById("total-bingos").textContent = bingos;
     if (bingos > bingoCount) celebrate(bingos);
     bingoCount = bingos;
-    barcode.style.backgroundImage = `url(${Dither.barcode(state.player)})`;
+    drawBarcode();
+  }
+
+  const cssColor = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+  function drawBarcode() {
+    barcode.style.backgroundImage = `url(${Dither.barcode(state.player, cssColor("--ink"))})`;
     barcode.style.backgroundSize = "100% 100%";
   }
+
+  // switching ink swaps the page's colors, then redraws the pixel art in the new ink
+  function applyInk(name, shouldRender) {
+    state.ink = name;
+    document.documentElement.dataset.ink = name;
+    inkButtons.forEach((button) => button.setAttribute("aria-checked", String(button.dataset.ink === name)));
+    const ink = cssColor("--ink");
+    heartImage = Dither.heart(ink);
+    document.querySelector(".sparkle-top").style.backgroundImage = `url(${Dither.sparkle(ink)})`;
+    document.querySelector(".sparkle-side").style.backgroundImage = `url(${Dither.sparkle(ink, 22, 4)})`;
+    themeColor.setAttribute("content", cssColor("--night"));
+    if (shouldRender) render();
+  }
+
+  inkButtons.forEach((button) => button.addEventListener("click", () => {
+    applyInk(button.dataset.ink, true);
+    save();
+  }));
 
   let stampTimer = null;
   function celebrate(count) {
@@ -217,7 +243,7 @@
   playerInput.addEventListener("input", () => {
     state.player = playerInput.value.slice(0, 22);
     save();
-    barcode.style.backgroundImage = `url(${Dither.barcode(state.player)})`;
+    drawBarcode();
   });
 
   shuffleButton.addEventListener("click", () => {
@@ -301,7 +327,7 @@
       await document.fonts.ready;
       const blob = await modernScreenshot.domToBlob(document.querySelector(".stage"), {
         scale: 3,
-        backgroundColor: "#0a1238",
+        backgroundColor: cssColor("--night"),
         type: "image/png",
       });
       const file = new File([blob], "2027-bingo.png", { type: "image/png" });
@@ -328,6 +354,7 @@
 
   // a card that already has bingos shouldn't celebrate again every time it opens
   bingoCount = completedLines().length;
+  applyInk(state.ink, false);
   setMode(mode);
   render();
 })();

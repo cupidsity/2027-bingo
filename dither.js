@@ -1,7 +1,6 @@
 // pixel art made in code: each shape is a soft brightness map, and a 4x4 ordered dither turns
 // it into chunky ink dots, so the edges get that printed, halftoned look instead of a smooth blur
 const Dither = (() => {
-  const INK = "#2440b8";
   const BAYER = [
     [0, 8, 2, 10],
     [12, 4, 14, 6],
@@ -9,12 +8,12 @@ const Dither = (() => {
     [15, 7, 13, 5],
   ];
 
-  function paint(size, dot, brightnessAt) {
+  function paint(size, dot, ink, brightnessAt) {
     const canvas = document.createElement("canvas");
     canvas.width = size * dot;
     canvas.height = size * dot;
     const context = canvas.getContext("2d");
-    context.fillStyle = INK;
+    context.fillStyle = ink;
     for (let row = 0; row < size; row++) {
       for (let col = 0; col < size; col++) {
         // positions run from -1 to 1 across the sprite, so every shape can be written the same way
@@ -29,8 +28,8 @@ const Dither = (() => {
   }
 
   // a four-point sparkle: thin arms that fade out, with a brighter middle
-  function sparkle(size = 30, dot = 4) {
-    return paint(size, dot, (across, down) => {
+  function sparkle(ink, size = 30, dot = 4) {
+    return paint(size, dot, ink, (across, down) => {
       const reach = Math.pow(Math.abs(across), 0.5) + Math.pow(Math.abs(down), 0.5);
       const arms = 1.25 - reach * 1.1;
       const core = 1 - Math.hypot(across, down) * 2.2;
@@ -39,8 +38,8 @@ const Dither = (() => {
   }
 
   // a heart for stamped squares, solid in the middle and speckled at the edge
-  function heart(size = 22, dot = 4) {
-    return paint(size, dot, (across, down) => {
+  function heart(ink, size = 22, dot = 4) {
+    return paint(size, dot, ink, (across, down) => {
       const side = across * 1.25;
       const up = -down * 1.25 + 0.25;
       const shape = Math.pow(side * side + up * up - 1, 3) - side * side * up * up * up;
@@ -49,14 +48,14 @@ const Dither = (() => {
   }
 
   // barcode bars come from the player's name, so every card gets its own
-  function barcode(text, width = 320, height = 52) {
+  function barcode(text, ink, width = 320, height = 52) {
     const canvas = document.createElement("canvas");
     const scale = 2;
     canvas.width = width * scale;
     canvas.height = height * scale;
     const context = canvas.getContext("2d");
     context.scale(scale, scale);
-    context.fillStyle = INK;
+    context.fillStyle = ink;
     let seed = 2027;
     for (const letter of text || "2027 bingo") seed = (seed * 31 + letter.charCodeAt(0)) >>> 0;
     const next = () => {

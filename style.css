@@ -14,8 +14,8 @@
   /* one color and white: cobalt ink, receipt paper, and a deep cobalt night behind them */
   --night: #0a1238;
   --night-2: #111d55;
-  --glow: #3b55d9;
-  --glow-2: #8fa2ff;
+  --glow-a: rgba(59, 85, 217, .55);
+  --glow-b: rgba(143, 162, 255, .32);
   --ink: #2440b8;
   --ink-deep: #172c86;
   --paper: #f7f5ef;
@@ -25,6 +25,42 @@
   --ease: cubic-bezier(.3, .9, .3, 1);
   --display: "Mochiy Pop One", "Arial Rounded MT Bold", system-ui, sans-serif;
   --mono: "Space Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+/* every ink is still one color and white: the paper stays, the ink and its night change together */
+[data-ink="pink"] {
+  --night: #2a0716; --night-2: #3d0b22;
+  --glow-a: rgba(214, 51, 132, .5); --glow-b: rgba(255, 160, 200, .28);
+  --ink: #ad1450; --ink-deep: #7a0d38;
+  --on-night: #ffeef5; --on-night-soft: #f4b6cf;
+}
+
+[data-ink="green"] {
+  --night: #06180e; --night-2: #0c2618;
+  --glow-a: rgba(44, 154, 92, .45); --glow-b: rgba(150, 230, 180, .25);
+  --ink: #17663a; --ink-deep: #0e4727;
+  --on-night: #effff4; --on-night-soft: #b5e3c6;
+}
+
+[data-ink="red"] {
+  --night: #220606; --night-2: #350b0b;
+  --glow-a: rgba(210, 60, 60, .5); --glow-b: rgba(255, 170, 150, .28);
+  --ink: #ad1b1b; --ink-deep: #7c1111;
+  --on-night: #fff1ee; --on-night-soft: #f3bdb5;
+}
+
+[data-ink="purple"] {
+  --night: #150a2b; --night-2: #22113f;
+  --glow-a: rgba(138, 90, 224, .5); --glow-b: rgba(200, 170, 255, .3);
+  --ink: #6a3fb5; --ink-deep: #4a2785;
+  --on-night: #f5f0ff; --on-night-soft: #cdbdf0;
+}
+
+[data-ink="brown"] {
+  --night: #1a0f08; --night-2: #2a1a0f;
+  --glow-a: rgba(154, 102, 64, .5); --glow-b: rgba(240, 200, 160, .25);
+  --ink: #7a4a2a; --ink-deep: #56321b;
+  --on-night: #fff5ec; --on-night-soft: #e3c6ae;
 }
 
 * { box-sizing: border-box; }
@@ -53,8 +89,8 @@ button { touch-action: manipulation; cursor: pointer; }
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(60% 45% at 8% 6%, rgba(59, 85, 217, .55), transparent 70%),
-    radial-gradient(55% 40% at 96% 92%, rgba(143, 162, 255, .32), transparent 70%),
+    radial-gradient(60% 45% at 8% 6%, var(--glow-a), transparent 70%),
+    radial-gradient(55% 40% at 96% 92%, var(--glow-b), transparent 70%),
     radial-gradient(80% 60% at 50% 50%, var(--night-2), var(--night) 75%);
 }
 
@@ -157,6 +193,50 @@ button { touch-action: manipulation; cursor: pointer; }
   .ghost:hover { background: rgba(238, 241, 255, .14); }
 }
 
+/* ink swatches: round dots, the chosen one gets a ring */
+.inks {
+  display: flex;
+  justify-content: center;
+  gap: .25rem;
+  margin: -.25rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.inks legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.ink {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+
+.ink span {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: 0 0 0 2px var(--paper);
+  transition: transform .15s var(--ease), box-shadow .2s var(--ease);
+}
+
+.ink[aria-checked="true"] span {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--on-night);
+}
+
+.ink:active span { transform: scale(.9); }
+
 .stage {
   width: 100%;
   perspective: 1100px;
@@ -236,7 +316,7 @@ button { touch-action: manipulation; cursor: pointer; }
   outline: none;
 }
 
-.player input::placeholder { color: var(--ink); opacity: .85; }
+.player input::placeholder { color: var(--ink); opacity: 1; }
 .player input:focus-visible { border-bottom-style: solid; }
 
 .rule {
