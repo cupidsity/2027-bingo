@@ -18,6 +18,9 @@
 
   const INKS = ["cobalt", "pink", "red", "purple", "green", "brown"];
   const inkButtons = [...document.querySelectorAll(".ink")];
+  const packs = document.getElementById("packs");
+  const packButtons = [...packs.querySelectorAll(".pack")];
+  let pack = "mix";
   const themeColor = document.querySelector('meta[name="theme-color"]');
   let heartImage = "";
 
@@ -169,6 +172,7 @@
     modes.dataset.mode = mode;
     modeButtons.forEach((button) => button.setAttribute("aria-checked", String(button.dataset.mode === mode)));
     shuffleButton.hidden = mode !== "edit";
+    packs.hidden = mode !== "edit";
     hint.textContent = mode === "edit"
       ? "tap a square to write a goal. drag the card to tilt it."
       : "tap a goal when you do it. get five in a row for bingo.";
@@ -246,9 +250,17 @@
     drawBarcode();
   });
 
+  function choosePack(name) {
+    pack = name;
+    packButtons.forEach((button) => button.setAttribute("aria-checked", String(button.dataset.pack === name)));
+  }
+
+  packButtons.forEach((button) => button.addEventListener("click", () => choosePack(button.dataset.pack)));
+
   shuffleButton.addEventListener("click", () => {
     const used = new Set(state.squares.map((square) => square.text));
-    const left = IDEAS.filter((idea) => !used.has(idea)).sort(() => Math.random() - 0.5);
+    const pool = pack === "mix" ? [...new Set(Object.values(IDEA_PACKS).flat())] : IDEA_PACKS[pack];
+    const left = pool.filter((idea) => !used.has(idea)).sort(() => Math.random() - 0.5);
     let filled = 0;
     state.squares.forEach((square, index) => {
       if (index !== FREE && !square.text && left.length) {
@@ -258,7 +270,10 @@
     });
     save();
     render();
-    say(filled ? `filled ${filled} empty ${filled === 1 ? "square" : "squares"}. tap any to change it.` : "every square already has a goal.");
+    const noun = filled === 1 ? "square" : "squares";
+    if (filled) say(`filled ${filled} empty ${noun} with ${pack === "mix" ? "a mix of ideas" : `${pack} ideas`}. tap any to change it.`);
+    else if (state.squares.every((square, index) => index === FREE || square.text)) say("every square already has a goal.");
+    else say(`no ${pack} ideas left. try another pack.`);
   });
 
   // drag to tilt: the card leans toward your finger and settles back when you let go
@@ -355,6 +370,7 @@
   // a card that already has bingos shouldn't celebrate again every time it opens
   bingoCount = completedLines().length;
   applyInk(state.ink, false);
+  choosePack("mix");
   setMode(mode);
   render();
 })();
