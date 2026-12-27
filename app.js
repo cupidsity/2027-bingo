@@ -1,0 +1,333 @@
+(() => {
+  const SIZE = 5;
+  const FREE = 12;
+  const STORAGE_KEY = "bingo-2027";
+  const MAX_LETTERS = 40;
+
+  const grid = document.getElementById("grid");
+  const card = document.getElementById("card");
+  const playerInput = document.getElementById("player");
+  const modes = document.querySelector(".modes");
+  const modeButtons = [...document.querySelectorAll(".mode")];
+  const shuffleButton = document.getElementById("shuffle");
+  const saveButton = document.getElementById("save");
+  const hint = document.getElementById("hint");
+  const status = document.getElementById("status");
+  const bingoStamp = document.getElementById("bingo-stamp");
+  const barcode = document.getElementById("barcode");
+
+  const heartImage = Dither.heart();
+  const sparkleImage = Dither.sparkle();
+  document.querySelector(".sparkle-top").style.backgroundImage = `url(${sparkleImage})`;
+  document.querySelector(".sparkle-side").style.backgroundImage = `url(${Dither.sparkle(22, 4)})`;
+
+  const blankCard = () => ({
+    player: "",
+    squares: Array.from({ length: SIZE * SIZE }, (unused, index) => ({ text: "", done: index === FREE })),
+  });
+
+  // storage can be missing or full (private tabs, some in-app browsers), so the card still works without it
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (saved && Array.isArray(saved.squares) && saved.squares.length === SIZE * SIZE) return saved;
+    } catch (problem) {
+      // nothing saved yet, or it couldn't be read
+    }
+    return blankCard();
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (problem) {
+      // the card keeps working; it just won't be there next visit
+    }
+  }
+
+  const state = load();
+  state.squares[FREE].done = true;
+  let mode = state.squares.some((square, index) => index !== FREE && square.text) ? "play" : "edit";
+  let bingoCount = 0;
+  let editing = null;
+
+  function lines() {
+    const all = [];
+    for (let row = 0; row < SIZE; row++) all.push([...Array(SIZE)].map((unused, col) => row * SIZE + col));
+    for (let col = 0; col < SIZE; col++) all.push([...Array(SIZE)].map((unused, row) => row * SIZE + col));
+    all.push([...Array(SIZE)].map((unused, step) => step * SIZE + step));
+    all.push([...Array(SIZE)].map((unused, step) => step * SIZE + (SIZE - 1 - step)));
+    return all;
+  }
+  const LINES = lines();
+
+  function completedLines() {
+    return LINES.filter((line) => line.every((index) => state.squares[index].done));
+  }
+
+  // long goals shrink a little to stay inside their square, but never below a readable size;
+  // the extra room is for the saved picture, which measures text a touch wider than the page
+  function fitText(square) {
+    const words = square.querySelector(".words");
+    if (!words) return;
+    let size = 13;
+    square.style.setProperty("--fit", `${size}px`);
+    while (size > 10 && (words.scrollHeight > square.clientHeight - 8 || words.scrollWidth > square.clientWidth - 10)) {
+      size -= 0.5;
+      square.style.setProperty("--fit", `${size}px`);
+    }
+  }
+
+  function render() {
+    const winning = new Set(completedLines().flat());
+    grid.replaceChildren(
+      ...state.squares.map((square, index) => {
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "square";
+        cell.dataset.index = index;
+        cell.setAttribute("role", "gridcell");
+        const isFree = index === FREE;
+        if (isFree) cell.classList.add("free");
+        if (square.done) cell.classList.add("done");
+        if (square.done && winning.has(index)) cell.classList.add("in-line");
+        if (!square.text && !isFree) cell.classList.add("empty");
+
+        const stamp = document.createElement("span");
+        stamp.className = "stamp";
+        stamp.style.backgroundImage = `url(${heartImage})`;
+        cell.append(stamp);
+
+        const label = isFree ? "free" : square.text;
+        if (label) {
+          const words = document.createElement("span");
+          words.className = "words";
+          words.textContent = label;
+          cell.append(words);
+        }
+
+        const name = isFree ? "free square" : square.text || "empty square";
+        const done = square.done ? ", stamped" : "";
+        cell.setAttribute("aria-label", `${name}${done}`);
+        return cell;
+      }),
+    );
+    requestAnimationFrame(() => grid.querySelectorAll(".square").forEach(fitText));
+    updateTotals();
+  }
+
+  function updateTotals() {
+    const goals = state.squares.filter((square, index) => index !== FREE && square.text).length;
+    const done = state.squares.filter((square, index) => index !== FREE && square.text && square.done).length;
+    const bingos = completedLines().length;
+    document.getElementById("total-goals").textContent = `${goals}/24`;
+    document.getElementById("total-done").textContent = done;
+    document.getElementById("total-bingos").textContent = bingos;
+    if (bingos > bingoCount) celebrate(bingos);
+    bingoCount = bingos;
+    barcode.style.backgroundImage = `url(${Dither.barcode(state.player)})`;
+    barcode.style.backgroundSize = "100% 100%";
+  }
+
+  let stampTimer = null;
+  function celebrate(count) {
+    bingoStamp.textContent = count > 1 ? `bingo ×${count}` : "bingo!";
+    bingoStamp.classList.add("show");
+    clearTimeout(stampTimer);
+    stampTimer = setTimeout(() => bingoStamp.classList.remove("show"), 1800);
+  }
+
+  function setMode(next) {
+    finishEditing(true);
+    mode = next;
+    modes.dataset.mode = mode;
+    modeButtons.forEach((button) => button.setAttribute("aria-checked", String(button.dataset.mode === mode)));
+    shuffleButton.hidden = mode !== "edit";
+    hint.textContent = mode === "edit"
+      ? "tap a square to write a goal. drag the card to tilt it."
+      : "tap a goal when you do it. get five in a row for bingo.";
+  }
+
+  function startEditing(cell) {
+    const index = Number(cell.dataset.index);
+    if (index === FREE) return;
+    finishEditing(true);
+    const field = document.createElement("textarea");
+    field.className = "square-edit";
+    field.maxLength = MAX_LETTERS;
+    field.value = state.squares[index].text;
+    field.setAttribute("aria-label", "goal for this square");
+    field.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        finishEditing(true);
+      } else if (event.key === "Escape") {
+        finishEditing(false);
+      }
+    });
+    field.addEventListener("blur", () => finishEditing(true));
+    cell.append(field);
+    editing = { index, field };
+    field.focus();
+    field.select();
+  }
+
+  function finishEditing(keep) {
+    if (!editing) return;
+    const { index, field } = editing;
+    editing = null;
+    if (keep) {
+      const text = field.value.replace(/\s+/g, " ").trim().slice(0, MAX_LETTERS);
+      state.squares[index].text = text;
+      if (!text) state.squares[index].done = false;
+      save();
+    }
+    render();
+    grid.querySelector(`[data-index="${index}"]`)?.focus({ preventScroll: true });
+  }
+
+  function toggle(cell) {
+    const index = Number(cell.dataset.index);
+    if (index === FREE) return;
+    const square = state.squares[index];
+    if (!square.text) {
+      say("write a goal here first: switch to write.");
+      return;
+    }
+    square.done = !square.done;
+    save();
+    render();
+    grid.querySelector(`[data-index="${index}"]`)?.focus({ preventScroll: true });
+  }
+
+  function say(message) {
+    status.textContent = message;
+  }
+
+  grid.addEventListener("click", (event) => {
+    const cell = event.target.closest(".square");
+    if (!cell || dragMoved || event.target.closest(".square-edit")) return;
+    if (mode === "edit") startEditing(cell);
+    else toggle(cell);
+  });
+
+  modeButtons.forEach((button) => button.addEventListener("click", () => setMode(button.dataset.mode)));
+
+  playerInput.value = state.player;
+  playerInput.addEventListener("input", () => {
+    state.player = playerInput.value.slice(0, 22);
+    save();
+    barcode.style.backgroundImage = `url(${Dither.barcode(state.player)})`;
+  });
+
+  shuffleButton.addEventListener("click", () => {
+    const used = new Set(state.squares.map((square) => square.text));
+    const left = IDEAS.filter((idea) => !used.has(idea)).sort(() => Math.random() - 0.5);
+    let filled = 0;
+    state.squares.forEach((square, index) => {
+      if (index !== FREE && !square.text && left.length) {
+        square.text = left.pop();
+        filled++;
+      }
+    });
+    save();
+    render();
+    say(filled ? `filled ${filled} empty ${filled === 1 ? "square" : "squares"}. tap any to change it.` : "every square already has a goal.");
+  });
+
+  // drag to tilt: the card leans toward your finger and settles back when you let go
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let dragStart = null;
+  let dragMoved = false;
+
+  function tilt(acrossDeg, downDeg) {
+    card.style.setProperty("--tilt-y", `${acrossDeg}deg`);
+    card.style.setProperty("--tilt-x", `${downDeg}deg`);
+  }
+
+  card.addEventListener("pointerdown", (event) => {
+    if (reduceMotion.matches || event.target.closest(".square-edit, input")) return;
+    dragStart = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    dragMoved = false;
+  });
+
+  card.addEventListener("pointermove", (event) => {
+    if (reduceMotion.matches) return;
+    if (dragStart && event.pointerId === dragStart.id) {
+      const across = event.clientX - dragStart.x;
+      const down = event.clientY - dragStart.y;
+      if (!dragMoved && Math.hypot(across, down) > 8) {
+        dragMoved = true;
+        card.classList.add("dragging");
+        card.setPointerCapture(event.pointerId);
+      }
+      if (dragMoved) tilt(Math.max(-28, Math.min(28, across / 5)), Math.max(-18, Math.min(18, -down / 7)));
+    } else if (event.pointerType === "mouse") {
+      // with a mouse, the card leans a little toward the pointer even without dragging
+      const box = card.getBoundingClientRect();
+      const across = (event.clientX - box.left) / box.width - 0.5;
+      const down = (event.clientY - box.top) / box.height - 0.5;
+      tilt(across * 8, -down * 6);
+    }
+  });
+
+  function endDrag() {
+    if (!dragStart) return;
+    dragStart = null;
+    card.classList.remove("dragging");
+    tilt(0, 0);
+    // let the click that ends a drag pass without stamping or opening a square
+    setTimeout(() => { dragMoved = false; }, 0);
+  }
+
+  card.addEventListener("pointerup", endDrag);
+  card.addEventListener("pointercancel", endDrag);
+  card.addEventListener("pointerleave", (event) => {
+    if (event.pointerType === "mouse" && !dragStart) tilt(0, 0);
+  });
+
+  // save image: the card lies flat for the picture, then it's shared on phones or downloaded elsewhere
+  saveButton.addEventListener("click", async () => {
+    finishEditing(true);
+    if (!window.modernScreenshot) {
+      say("couldn't load the picture maker. try again in a moment.");
+      return;
+    }
+    saveButton.disabled = true;
+    saveButton.textContent = "making it…";
+    card.classList.add("capturing");
+    tilt(0, 0);
+    try {
+      await document.fonts.ready;
+      const blob = await modernScreenshot.domToBlob(document.querySelector(".stage"), {
+        scale: 3,
+        backgroundColor: "#0a1238",
+        type: "image/png",
+      });
+      const file = new File([blob], "2027-bingo.png", { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [file] }) && matchMedia("(pointer: coarse)").matches) {
+        await navigator.share({ files: [file] });
+        say("");
+      } else {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = file.name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+        say("saved as 2027-bingo.png");
+      }
+    } catch (problem) {
+      if (problem && problem.name === "AbortError") say("");
+      else say("couldn't make the picture. try a screenshot instead.");
+    } finally {
+      card.classList.remove("capturing");
+      saveButton.disabled = false;
+      saveButton.textContent = "save image";
+    }
+  });
+
+  // a card that already has bingos shouldn't celebrate again every time it opens
+  bingoCount = completedLines().length;
+  setMode(mode);
+  render();
+})();
