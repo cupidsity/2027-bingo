@@ -1,0 +1,490 @@
+@font-face {
+  font-family: "Mochiy Pop One";
+  src: url("fonts/mochiy-pop-one.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Space Mono";
+  src: url("fonts/space-mono-400.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  /* one color and white: cobalt ink, receipt paper, and a deep cobalt night behind them */
+  --night: #0a1238;
+  --night-2: #111d55;
+  --glow: #3b55d9;
+  --glow-2: #8fa2ff;
+  --ink: #2440b8;
+  --ink-deep: #172c86;
+  --paper: #f7f5ef;
+  --paper-shade: #ebe8df;
+  --on-night: #eef1ff;
+  --on-night-soft: #b9c3f2;
+  --ease: cubic-bezier(.3, .9, .3, 1);
+  --display: "Mochiy Pop One", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --mono: "Space Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: var(--night);
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  color: var(--on-night);
+  font-family: var(--mono);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+button, input { font: inherit; color: inherit; }
+button { touch-action: manipulation; cursor: pointer; }
+
+/* light comes from behind: two soft glows at the edges, calm in the middle where the card sits */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(60% 45% at 8% 6%, rgba(59, 85, 217, .55), transparent 70%),
+    radial-gradient(55% 40% at 96% 92%, rgba(143, 162, 255, .32), transparent 70%),
+    radial-gradient(80% 60% at 50% 50%, var(--night-2), var(--night) 75%);
+}
+
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' fill='%23ffffff' fill-opacity='.035'/%3E%3C/svg%3E");
+}
+
+.page {
+  width: min(100%, 30rem);
+  margin: 0 auto;
+  padding: max(2.25rem, env(safe-area-inset-top)) 1.125rem max(2.5rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.intro { text-align: center; }
+
+.title {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(2.6rem, 13vw, 4.25rem);
+  line-height: 1;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+  text-shadow: 0 4px 24px rgba(10, 18, 56, .8);
+}
+
+.lede {
+  margin: .625rem 0 0;
+  color: var(--on-night-soft);
+  font-size: .9375rem;
+  text-wrap: balance;
+}
+
+/* write / stamp switch: a glass pill with the current mode filled */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .625rem;
+}
+
+.modes {
+  position: relative;
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(238, 241, 255, .08);
+  box-shadow: inset 0 0 0 1px rgba(238, 241, 255, .16);
+}
+
+.modes-pill {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  height: calc(100% - 8px);
+  border-radius: 999px;
+  background: var(--paper);
+  transition: transform .4s var(--ease);
+}
+
+.modes[data-mode="play"] .modes-pill { transform: translateX(100%); }
+
+.mode {
+  position: relative;
+  min-width: 6rem;
+  min-height: 44px;
+  padding: 0 1.125rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--on-night);
+  transition: color .2s var(--ease);
+}
+
+.mode[aria-checked="true"] { color: var(--ink-deep); }
+
+.ghost {
+  min-height: 48px;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(238, 241, 255, .08);
+  box-shadow: inset 0 0 0 1px rgba(238, 241, 255, .22);
+  color: var(--on-night);
+  transition: background .15s var(--ease), transform .15s var(--ease);
+}
+
+.ghost:active { transform: scale(.97); }
+.ghost[hidden] { display: none; }
+
+@media (hover: hover) {
+  .ghost:hover { background: rgba(238, 241, 255, .14); }
+}
+
+.stage {
+  width: 100%;
+  perspective: 1100px;
+  padding: 1rem 0 .5rem;
+}
+
+/* the receipt: one object, paper with a torn bottom edge, cobalt ink */
+/* the card tilts and casts the shadow; the paper inside it gets the torn edge */
+.card {
+  --tilt-x: 0deg;
+  --tilt-y: 0deg;
+  position: relative;
+  width: min(100%, 24rem);
+  margin: 0 auto;
+  transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+  transition: transform .5s var(--ease);
+  touch-action: pan-y;
+  filter: drop-shadow(0 24px 40px rgba(4, 8, 30, .55));
+}
+
+.card.dragging { transition: none; }
+
+.receipt {
+  position: relative;
+  padding: 1.75rem 1rem 2.25rem;
+  color: var(--ink);
+  text-align: center;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 30%),
+    var(--paper);
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 10px) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 16px 10px repeat-x;
+          mask: linear-gradient(#000 0 0) top / 100% calc(100% - 10px) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 16px 10px repeat-x;
+}
+
+.receipt-small {
+  margin: 0;
+  font-size: .8125rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.receipt-title {
+  margin: .5rem 0 .625rem;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(2.75rem, 15vw, 3.75rem);
+  line-height: .95;
+  letter-spacing: -.03em;
+  color: var(--ink);
+}
+
+.player {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: .5rem;
+  margin-top: .75rem;
+  font-size: .8125rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.player input {
+  width: 11ch;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed currentColor;
+  background: none;
+  color: var(--ink);
+  font-size: 1rem;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  outline: none;
+}
+
+.player input::placeholder { color: var(--ink); opacity: .85; }
+.player input:focus-visible { border-bottom-style: solid; }
+
+.rule {
+  margin: 1rem 0;
+  border: 0;
+  border-top: 1px dashed var(--ink);
+}
+
+/* the grid: dashed lines like a printed table */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-top: 1px dashed var(--ink);
+  border-left: 1px dashed var(--ink);
+}
+
+.square {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  border: 0;
+  border-right: 1px dashed var(--ink);
+  border-bottom: 1px dashed var(--ink);
+  background: none;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--fit, .8125rem);
+  line-height: 1.12;
+  overflow-wrap: break-word;
+  hyphens: manual;
+  text-wrap: balance;
+  transition: background .15s var(--ease), color .15s var(--ease), transform .15s var(--ease);
+}
+
+.square:active { transform: scale(.95); }
+
+.square:focus-visible {
+  outline: 2px solid var(--ink-deep);
+  outline-offset: -4px;
+  z-index: 1;
+}
+
+.square.empty::before {
+  content: "+";
+  font-size: 1.25rem;
+  opacity: .45;
+}
+
+.square.done {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.square.in-line {
+  background: var(--ink-deep);
+}
+
+/* the pixel stamp sits behind the words on a stamped square */
+.square .stamp {
+  position: absolute;
+  inset: 12%;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  opacity: 0;
+  transform: scale(1.3) rotate(-8deg);
+  transition: opacity .2s var(--ease), transform .3s var(--ease);
+  pointer-events: none;
+}
+
+.square.done .stamp {
+  opacity: .32;
+  transform: scale(1) rotate(-8deg);
+}
+
+.square .words { position: relative; }
+
+.square.free {
+  font-family: var(--display);
+  font-size: .9375rem;
+  letter-spacing: -.02em;
+}
+
+/* writing a square happens in place: the textarea covers the square it belongs to */
+.square-edit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  border: 2px solid var(--ink-deep);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 16px;
+  line-height: 1.1;
+  text-align: center;
+  resize: none;
+  outline: none;
+  z-index: 2;
+}
+
+.totals {
+  margin: 0;
+  display: grid;
+  gap: .25rem;
+  font-size: .8125rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+
+.totals div {
+  display: flex;
+  justify-content: space-between;
+}
+
+.totals dt, .totals dd { margin: 0; }
+.totals dd { font-variant-numeric: tabular-nums; }
+
+.totals-key {
+  margin-top: .375rem;
+  font-family: var(--display);
+  font-size: 1.0625rem;
+  letter-spacing: 0;
+  text-transform: lowercase;
+}
+
+.receipt-thanks { margin-bottom: 1rem; }
+
+.barcode {
+  height: 52px;
+  margin: 0 auto;
+  width: 86%;
+}
+
+/* dithered sparkles that spill over the paper's edge */
+.sparkle {
+  position: absolute;
+  background-size: contain;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  image-rendering: pixelated;
+  z-index: 1;
+}
+
+.sparkle-top {
+  top: -26px;
+  right: -14px;
+  width: 92px;
+  height: 92px;
+}
+
+.sparkle-side {
+  bottom: -6px;
+  left: -20px;
+  width: 64px;
+  height: 64px;
+}
+
+.bingo-stamp {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  margin: 0;
+  padding: .25rem 1rem .375rem;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 2.25rem;
+  line-height: 1.1;
+  transform: translate(-50%, -50%) rotate(-12deg) scale(1.4);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s var(--ease), transform .35s var(--ease);
+}
+
+.bingo-stamp.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(-12deg) scale(1);
+}
+
+.hint {
+  margin: 0;
+  color: var(--on-night-soft);
+  font-size: .875rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+}
+
+.primary {
+  min-height: 48px;
+  padding: 0 1.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink-deep);
+  font-family: var(--display);
+  font-size: 1rem;
+  transition: transform .15s var(--ease), background .15s var(--ease);
+}
+
+.primary:active { transform: scale(.96); }
+.primary:disabled { opacity: .7; cursor: progress; }
+
+@media (hover: hover) {
+  .primary:hover { background: #ffffff; }
+}
+
+.status {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--on-night-soft);
+  font-size: .875rem;
+  text-align: center;
+}
+
+:focus-visible {
+  outline: 2px solid var(--glow-2);
+  outline-offset: 3px;
+}
+
+/* while saving, the card lies flat so the picture isn't skewed */
+.card.capturing {
+  transform: none;
+  transition: none;
+}
+
+.card.capturing .player input::placeholder { color: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: .01ms !important;
+  }
+  .card { transform: none !important; }
+}
+
+@media (min-width: 48rem) {
+  .page { padding-top: 3.5rem; gap: 1.5rem; }
+  .lede { font-size: 1rem; }
+}
