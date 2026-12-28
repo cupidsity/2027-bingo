@@ -382,13 +382,18 @@
 
   function renderTray() {
     const ink = cssColor("--ink");
-    tray.replaceChildren(...state.designs.map((art, index) => {
+    // the starter designs come first, then anything pasted, newest first
+    const designs = [
+      ...STARTER_DESIGNS.map((design) => ({ art: design.art, label: `stamp ${design.label}` })),
+      ...state.designs.map((art, index) => ({ art, label: `stamp pasted design ${index + 1} again` })),
+    ];
+    tray.replaceChildren(...designs.map(({ art, label }) => {
       const picture = Stickers.draw(art, ink);
       if (!picture) return document.createComment("empty design");
       const button = document.createElement("button");
       button.type = "button";
       button.className = "design";
-      button.setAttribute("aria-label", `stamp pasted design ${index + 1} again`);
+      button.setAttribute("aria-label", label);
       const image = document.createElement("img");
       image.alt = "";
       image.src = picture.url;

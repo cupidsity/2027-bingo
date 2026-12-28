@@ -23,4 +23,4 @@ then open http://localhost:8000.
 
 - [Mochiy Pop One](https://github.com/fontdasu/Mochiypop) and [Space Mono](https://github.com/googlefonts/spacemono), both under the SIL Open Font License (`fonts/OFL.txt`).
 - [modern-screenshot](https://github.com/qq15725/modern-screenshot) for saving the image, MIT (`vendor/modern-screenshot-LICENSE.txt`).
-- The sparkles, stamp and barcode are drawn in code (`dither.js`). `stickers.js` turns pasted braille characters into ink dots; the designs themselves come from whoever made the art you paste.
+- The sparkles, stamp and barcode are drawn in code (`dither.js`). `stickers.js` turns pasted braille characters into ink dots; the designs themselves come from whoever made the art you paste. The starter designs in `designs.js` are from emojicombos.com; the first one is by navystvrs.

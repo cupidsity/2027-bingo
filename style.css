@@ -727,7 +727,7 @@ button { touch-action: manipulation; cursor: pointer; }
   transition: transform .15s var(--ease);
 }
 
-.design img { max-width: 100%; max-height: 100%; }
+.design img { display: block; width: 52px; height: 52px; object-fit: contain; }
 .design:active { transform: scale(.93); }
 
 @media (min-width: 48rem) {
