@@ -196,42 +196,78 @@ button { touch-action: manipulation; cursor: pointer; }
 }
 
 /* idea packs: one line of chips you can swipe, the last one cut off at the edge so it's clear there's more */
-.packs {
-  display: flex;
-  gap: .5rem;
-  width: calc(100% + 2.25rem);
-  margin: -.375rem -1.125rem 0;
-  padding: .25rem 1.125rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-  scroll-snap-type: x proximity;
-}
-
-.packs::-webkit-scrollbar { display: none; }
-.packs[hidden] { display: none; }
-
-.pack {
-  flex: none;
-  min-height: 44px;
-  padding: 0 1rem;
+/* idea filters: tick a kind of goal and empty squares fill with it; untick and those ideas go back */
+.filters {
+  width: 100%;
+  margin: -.25rem 0 0;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .06);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18);
-  color: var(--on-night);
-  font-size: .875rem;
-  scroll-snap-align: start;
-  transition: background .15s var(--ease), color .15s var(--ease);
 }
 
-.pack[aria-checked="true"] {
+.filters[hidden] { display: none; }
+
+.filters legend {
+  margin-bottom: .375rem;
+  padding: 0;
+  color: var(--on-night-soft);
+  font-size: .875rem;
+}
+
+.filter-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 .75rem;
+}
+
+.filter {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  min-height: 44px;
+  color: var(--on-night);
+  font-size: .9375rem;
+  cursor: pointer;
+}
+
+.filter input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px var(--on-night-soft);
+  transition: background .15s var(--ease);
+}
+
+.filter input:checked + .tick {
   background: var(--paper);
-  color: var(--ink-deep);
   box-shadow: none;
 }
 
+.filter input:checked + .tick::after {
+  content: "";
+  width: 10px;
+  height: 5px;
+  margin-top: -3px;
+  border-left: 2px solid var(--ink-deep);
+  border-bottom: 2px solid var(--ink-deep);
+  transform: rotate(-45deg);
+}
+
+.filter input:focus-visible + .tick {
+  outline: 2px solid var(--on-night);
+  outline-offset: 2px;
+}
+
 @media (min-width: 48rem) {
-  .packs { flex-wrap: wrap; justify-content: center; width: 100%; margin: -.375rem 0 0; padding: .25rem 0; overflow: visible; }
+  .filter-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* ink swatches: round dots, the chosen one gets a ring */
@@ -618,25 +654,65 @@ button { touch-action: manipulation; cursor: pointer; }
   .lede { font-size: 1rem; }
 }
 
-/* decorate: a tray of dithered designs, and dot styles to draw them in */
+/* decorate: paste dot art from emojicombos, and a tray of designs already pasted */
 .decorate {
   display: grid;
-  gap: .5rem;
-  width: calc(100% + 2.25rem);
-  margin: -.375rem -1.125rem 0;
+  gap: .625rem;
+  width: 100%;
 }
 
 .decorate[hidden] { display: none; }
 
-.tray, .dot-styles {
+.paste-label {
+  color: var(--on-night-soft);
+  font-size: .875rem;
+}
+
+.paste {
+  width: 100%;
+  min-height: 6.5rem;
+  padding: .75rem .875rem;
+  border: 0;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2);
+  color: var(--on-night);
+  font-family: var(--mono);
+  font-size: 16px;
+  line-height: 1.1;
+  resize: vertical;
+}
+
+.paste::placeholder { color: var(--on-night-soft); }
+
+.paste-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.find {
+  color: var(--on-night);
+  font-size: .875rem;
+  text-underline-offset: 3px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.tray {
   display: flex;
   gap: .5rem;
+  width: calc(100% + 2.25rem);
+  margin: 0 -1.125rem;
   padding: .25rem 1.125rem;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
-.tray::-webkit-scrollbar, .dot-styles::-webkit-scrollbar { display: none; }
+.tray:empty { display: none; }
+.tray::-webkit-scrollbar { display: none; }
 
 .design {
   flex: none;
@@ -644,51 +720,40 @@ button { touch-action: manipulation; cursor: pointer; }
   place-items: center;
   width: 64px;
   height: 64px;
-  padding: 0;
+  padding: 6px;
   border: 0;
   border-radius: 18px;
   background: var(--paper);
   transition: transform .15s var(--ease);
 }
 
-.design img { width: 52px; height: 52px; }
+.design img { max-width: 100%; max-height: 100%; }
 .design:active { transform: scale(.93); }
 
-.dot-style {
-  flex: none;
-  min-height: 44px;
-  padding: 0 1rem;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .06);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18);
-  color: var(--on-night);
-  font-size: .875rem;
-}
-
-.dot-style[aria-checked="true"] {
-  background: var(--paper);
-  color: var(--ink-deep);
-  box-shadow: none;
-}
-
 @media (min-width: 48rem) {
-  .decorate { width: 100%; margin: -.375rem 0 0; }
-  .tray, .dot-styles { flex-wrap: wrap; justify-content: center; padding: .25rem 0; overflow: visible; }
+  .tray { width: 100%; margin: 0; padding: .25rem 0; flex-wrap: wrap; overflow: visible; }
 }
 
-/* stickers sit on the card and may hang off the paper's edge; they only catch taps while decorating */
+/* stickers are printed on the paper under the words, so text always reads on top of them;
+   they only catch taps while decorating, when the words stop catching them */
 .sticker-layer {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 0;
   pointer-events: none;
 }
+
+.receipt > :not(.sticker-layer) {
+  position: relative;
+  z-index: 1;
+}
+
+.card.decorating .receipt > :not(.sticker-layer) { pointer-events: none; }
 
 .sticker {
   position: absolute;
   width: calc(var(--size) * 100%);
-  aspect-ratio: 1;
+  aspect-ratio: var(--shape, 1);
   padding: 0;
   border: 0;
   border-radius: 10px;
@@ -697,11 +762,14 @@ button { touch-action: manipulation; cursor: pointer; }
   pointer-events: none;
 }
 
+/* stamped, not stuck on: the ink multiplies into the paper, so words underneath still show through */
 .sticker img {
   display: block;
   width: 100%;
   height: 100%;
   pointer-events: none;
+  mix-blend-mode: multiply;
+  opacity: .5;
 }
 
 .card.decorating .sticker {

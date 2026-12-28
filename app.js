@@ -9,7 +9,6 @@
   const playerInput = document.getElementById("player");
   const modes = document.querySelector(".modes");
   const modeButtons = [...document.querySelectorAll(".mode")];
-  const shuffleButton = document.getElementById("shuffle");
   const saveButton = document.getElementById("save");
   const hint = document.getElementById("hint");
   const status = document.getElementById("status");
@@ -18,15 +17,12 @@
 
   const INKS = ["cobalt", "pink", "red", "purple", "green", "brown"];
   const inkButtons = [...document.querySelectorAll(".ink")];
-  const packs = document.getElementById("packs");
-  const packButtons = [...packs.querySelectorAll(".pack")];
-  let pack = "mix";
+  const filters = document.getElementById("filters");
+  const filterBoxes = [...filters.querySelectorAll("input")];
   const decoratePanel = document.getElementById("decorate");
   const tray = document.getElementById("tray");
-  const dotStyles = document.getElementById("dot-styles");
   const stickerLayer = document.getElementById("sticker-layer");
   const stickerTools = document.getElementById("sticker-tools");
-  let dotStyle = "outline";
   let selectedSticker = null;
   const themeColor = document.querySelector('meta[name="theme-color"]');
   let heartImage = "";
@@ -35,6 +31,8 @@
     player: "",
     ink: "cobalt",
     stickers: [],
+    designs: [],
+    filters: [],
     squares: Array.from({ length: SIZE * SIZE }, (unused, index) => ({ text: "", done: index === FREE })),
   });
 
@@ -60,7 +58,10 @@
   const state = load();
   state.squares[FREE].done = true;
   if (!INKS.includes(state.ink)) state.ink = "cobalt";
-  if (!Array.isArray(state.stickers)) state.stickers = [];
+  // stickers from before pasting existed have no art, so they're dropped
+  state.stickers = Array.isArray(state.stickers) ? state.stickers.filter((sticker) => typeof sticker.art === "string") : [];
+  if (!Array.isArray(state.designs)) state.designs = [];
+  if (!Array.isArray(state.filters)) state.filters = [];
   let mode = state.squares.some((square, index) => index !== FREE && square.text) ? "play" : "edit";
   let bingoCount = 0;
   let editing = null;
@@ -182,15 +183,14 @@
     mode = next;
     modes.dataset.mode = mode;
     modeButtons.forEach((button) => button.setAttribute("aria-checked", String(button.dataset.mode === mode)));
-    shuffleButton.hidden = mode !== "edit";
-    packs.hidden = mode !== "edit";
+    filters.hidden = mode !== "edit";
     decoratePanel.hidden = mode !== "decorate";
     card.classList.toggle("decorating", mode === "decorate");
     if (mode !== "decorate") selectSticker(null);
     const hints = {
       edit: "tap a square to write a goal. drag the card to tilt it.",
       play: "tap a goal when you do it. get five in a row for bingo.",
-      decorate: "tap a design to add it, then drag it anywhere on the card.",
+      decorate: "paste dot art, then drag the stamp anywhere on the card.",
     };
     hint.textContent = hints[mode];
     renderStickers();
@@ -226,7 +226,9 @@
     editing = null;
     if (keep) {
       const text = field.value.replace(/\s+/g, " ").trim().slice(0, MAX_LETTERS);
+      const before = state.squares[index].text;
       state.squares[index].text = text;
+      if (text !== before) delete state.squares[index].pack;
       if (!text) state.squares[index].done = false;
       save();
     }
@@ -255,6 +257,8 @@
   grid.addEventListener("click", (event) => {
     const cell = event.target.closest(".square");
     if (!cell || dragMoved || event.target.closest(".square-edit")) return;
+    // a space typed in the open editor can reach its square as a click, which would close the editor mid-word
+    if (editing && editing.index === Number(cell.dataset.index)) return;
     if (mode === "edit") startEditing(cell);
     else if (mode === "play") toggle(cell);
   });
@@ -268,31 +272,56 @@
     drawBarcode();
   });
 
-  function choosePack(name) {
-    pack = name;
-    packButtons.forEach((button) => button.setAttribute("aria-checked", String(button.dataset.pack === name)));
-  }
-
-  packButtons.forEach((button) => button.addEventListener("click", () => choosePack(button.dataset.pack)));
-
-  shuffleButton.addEventListener("click", () => {
-    const used = new Set(state.squares.map((square) => square.text));
-    const pool = pack === "mix" ? [...new Set(Object.values(IDEA_PACKS).flat())] : IDEA_PACKS[pack];
-    const left = pool.filter((idea) => !used.has(idea)).sort(() => Math.random() - 0.5);
-    let filled = 0;
+  // each ticked kind fills empty squares in turn; a square filled this way remembers its kind, so unticking
+  // takes back only the ideas it added and never a goal someone typed or already stamped
+  function applyFilters() {
+    const ticked = filterBoxes.filter((box) => box.checked).map((box) => box.value);
+    state.filters = ticked;
+    // ideas added by ticking, in squares not yet stamped, are handed out again so every ticked kind gets a share;
+    // ideas already on the card are used first, so ticking one more kind swaps out as few squares as it can
+    const before = state.squares.map((square) => square.text);
+    const kept = {};
+    let removed = 0;
     state.squares.forEach((square, index) => {
-      if (index !== FREE && !square.text && left.length) {
-        square.text = left.pop();
-        filled++;
+      if (index === FREE || !square.pack || square.done) return;
+      if (ticked.includes(square.pack)) (kept[square.pack] ||= []).push(square.text);
+      else removed++;
+      square.text = "";
+      delete square.pack;
+    });
+    const used = new Set(state.squares.map((square) => square.text));
+    const pools = ticked.map((name) => {
+      const mine = kept[name] || [];
+      const fresh = IDEA_PACKS[name].filter((idea) => !used.has(idea) && !mine.includes(idea)).sort(() => Math.random() - 0.5);
+      return { name, ideas: [...fresh, ...mine.reverse()] };
+    });
+    let turn = 0;
+    state.squares.forEach((square, index) => {
+      if (index === FREE || square.text) return;
+      for (let tries = 0; tries < pools.length; tries++) {
+        const pool = pools[(turn + tries) % pools.length];
+        if (pool.ideas.length) {
+          square.text = pool.ideas.pop();
+          square.pack = pool.name;
+          turn = (turn + tries + 1) % pools.length;
+          break;
+        }
       }
     });
+    const filled = state.squares.filter((square, index) => square.text && square.text !== before[index]).length;
     save();
     render();
-    const noun = filled === 1 ? "square" : "squares";
-    if (filled) say(`filled ${filled} empty ${noun} with ${pack === "mix" ? "a mix of ideas" : `${pack} ideas`}. tap any to change it.`);
-    else if (state.squares.every((square, index) => index === FREE || square.text)) say("every square already has a goal.");
-    else say(`no ${pack} ideas left. try another pack.`);
-  });
+    return { filled, removed };
+  }
+
+  filterBoxes.forEach((box) => box.addEventListener("change", () => {
+    const { filled, removed } = applyFilters();
+    const plural = (count) => (count === 1 ? "square" : "squares");
+    if (box.checked && filled) say(`added ${box.value} ideas to ${filled} ${plural(filled)}. tap any to change it.`);
+    else if (box.checked) say("no squares to fill: they're all your own goals or stamped.");
+    else if (removed) say(`took ${box.value} ideas off the card${filled ? ` and refilled ${filled} ${plural(filled)}` : ""}.`);
+    else say(`${box.value} is off. its stamped squares stay.`);
+  }));
 
   // drag to tilt: the card leans toward your finger and settles back when you let go
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -345,47 +374,26 @@
     if (event.pointerType === "mouse" && !dragStart) tilt(0, 0);
   });
 
-  // decorating: the tray shows every design in the chosen dot style, and stickers are placed on the card
-  // by their middle, as a share of the card's width and height, so they stay put at any screen size
-  function buildDotStyles() {
-    dotStyles.replaceChildren(...Stickers.styles.map((name) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "dot-style";
-      button.setAttribute("role", "radio");
-      button.dataset.style = name;
-      button.textContent = name;
-      button.addEventListener("click", () => chooseDotStyle(name));
-      return button;
-    }));
-    chooseDotStyle(dotStyle, true);
-  }
-
-  function chooseDotStyle(name, quietly) {
-    dotStyle = name;
-    dotStyles.querySelectorAll(".dot-style").forEach((button) => button.setAttribute("aria-checked", String(button.dataset.style === name)));
-    const sticker = state.stickers.find((item) => item.id === selectedSticker);
-    if (sticker && !quietly) {
-      sticker.style = name;
-      save();
-      renderStickers();
-    }
-    renderTray();
-  }
+  // decorating: designs come from dot art people paste (from emojicombos.com or anywhere), drawn in the card's ink.
+  // stickers are placed by their middle, as a share of the card's width and height, so they stay put at any size
+  const MAX_DESIGNS = 24;
+  const pasteBox = document.getElementById("paste");
+  const addArtButton = document.getElementById("add-art");
 
   function renderTray() {
-    if (!tray) return;
     const ink = cssColor("--ink");
-    tray.replaceChildren(...Stickers.shapes.map((shape) => {
+    tray.replaceChildren(...state.designs.map((art, index) => {
+      const picture = Stickers.draw(art, ink);
+      if (!picture) return document.createComment("empty design");
       const button = document.createElement("button");
       button.type = "button";
       button.className = "design";
-      button.setAttribute("aria-label", `add a ${shape}`);
-      const picture = document.createElement("img");
-      picture.alt = "";
-      picture.src = Stickers.draw(shape, dotStyle, ink);
-      button.append(picture);
-      button.addEventListener("click", () => addSticker(shape));
+      button.setAttribute("aria-label", `stamp pasted design ${index + 1} again`);
+      const image = document.createElement("img");
+      image.alt = "";
+      image.src = picture.url;
+      button.append(image);
+      button.addEventListener("click", () => addSticker(art));
       return button;
     }));
   }
@@ -393,21 +401,24 @@
   function renderStickers() {
     const ink = cssColor("--ink");
     stickerLayer.replaceChildren(...state.stickers.map((sticker) => {
+      const picture = Stickers.draw(sticker.art, ink);
+      if (!picture) return document.createComment("empty sticker");
       const piece = document.createElement("button");
       piece.type = "button";
       piece.className = "sticker";
       piece.dataset.id = sticker.id;
       piece.tabIndex = mode === "decorate" ? 0 : -1;
-      piece.setAttribute("aria-label", `${sticker.shape} sticker, ${sticker.style}`);
+      piece.setAttribute("aria-label", "dot art stamp");
       piece.style.left = `${sticker.x * 100}%`;
       piece.style.top = `${sticker.y * 100}%`;
       piece.style.setProperty("--size", sticker.size);
       piece.style.setProperty("--turn", `${sticker.turn}deg`);
+      piece.style.setProperty("--shape", String(1 / picture.ratio));
       if (sticker.id === selectedSticker) piece.classList.add("selected");
-      const picture = document.createElement("img");
-      picture.alt = "";
-      picture.src = Stickers.draw(sticker.shape, sticker.style, ink);
-      piece.append(picture);
+      const image = document.createElement("img");
+      image.alt = "";
+      image.src = picture.url;
+      piece.append(image);
       return piece;
     }));
   }
@@ -416,26 +427,35 @@
     selectedSticker = id;
     stickerTools.hidden = !id;
     stickerLayer.querySelectorAll(".sticker").forEach((piece) => piece.classList.toggle("selected", piece.dataset.id === id));
-    const sticker = state.stickers.find((item) => item.id === id);
-    if (sticker) chooseDotStyle(sticker.style, true);
   }
 
-  function addSticker(shape) {
+  function addSticker(art) {
     const sticker = {
       id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-      shape,
-      style: dotStyle,
-      x: 0.25 + Math.random() * 0.5,
-      y: 0.12 + Math.random() * 0.2,
-      size: 0.32,
-      turn: Math.round((Math.random() - 0.5) * 30),
+      art,
+      x: 0.3 + Math.random() * 0.4,
+      y: 0.12 + Math.random() * 0.15,
+      size: 0.34,
+      turn: Math.round((Math.random() - 0.5) * 16),
     };
     state.stickers.push(sticker);
     save();
     renderStickers();
     selectSticker(sticker.id);
-    say(`added a ${shape}. drag it where you want it.`);
+    say("stamped. drag it where you want it.");
   }
+
+  addArtButton.addEventListener("click", () => {
+    const art = Stickers.clean(pasteBox.value);
+    if (!Stickers.looksLikeDotArt(art)) {
+      say("that doesn't look like dot art. copy a design made of braille dots, like ⣿⣶⡀.");
+      return;
+    }
+    state.designs = [art, ...state.designs.filter((saved) => saved !== art)].slice(0, MAX_DESIGNS);
+    pasteBox.value = "";
+    addSticker(art);
+    renderTray();
+  });
 
   function changeSticker(tool) {
     const index = state.stickers.findIndex((item) => item.id === selectedSticker);
@@ -448,7 +468,7 @@
       state.stickers.splice(index, 1);
       selectedSticker = null;
       stickerTools.hidden = true;
-      say(`removed the ${sticker.shape}.`);
+      say("removed the stamp.");
     }
     save();
     renderStickers();
@@ -566,9 +586,8 @@
 
   // a card that already has bingos shouldn't celebrate again every time it opens
   bingoCount = completedLines().length;
-  buildDotStyles();
   applyInk(state.ink, false);
-  choosePack("mix");
+  filterBoxes.forEach((box) => { box.checked = state.filters.includes(box.value); });
   setMode(mode);
   render();
 })();
