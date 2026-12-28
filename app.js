@@ -18,7 +18,9 @@
   const INKS = ["cobalt", "pink", "red", "purple", "green", "brown"];
   const inkButtons = [...document.querySelectorAll(".ink")];
   const filters = document.getElementById("filters");
-  const ideaGroups = document.getElementById("idea-groups");
+  const ideaTabs = document.getElementById("idea-tabs");
+  const ideaChips = document.getElementById("idea-chips");
+  let ideaKind = Object.keys(IDEA_PACKS)[0];
   const decoratePanel = document.getElementById("decorate");
   const tray = document.getElementById("tray");
   const stickerLayer = document.getElementById("sticker-layer");
@@ -264,69 +266,99 @@
     save();
   });
 
-  // every idea is its own tick, grouped by kind: ticking puts it in the first empty square,
-  // unticking takes it off again unless that square is already stamped
-  function buildIdeaList() {
-    ideaGroups.replaceChildren(...Object.entries(IDEA_PACKS).map(([kind, ideas]) => {
-      const group = document.createElement("details");
-      group.className = "idea-group";
-      group.dataset.kind = kind;
-      const summary = document.createElement("summary");
+  // every idea is its own chip, one kind at a time: tapping puts it in the first empty square,
+  // tapping again takes it off unless that square is already stamped
+  function buildIdeaTabs() {
+    ideaTabs.replaceChildren(...Object.keys(IDEA_PACKS).map((kind) => {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "idea-tab";
+      tab.setAttribute("role", "tab");
+      tab.dataset.kind = kind;
       const name = document.createElement("span");
       name.textContent = kind;
-      const count = document.createElement("span");
-      count.className = "idea-count";
-      summary.append(name, count);
-      const list = document.createElement("div");
-      list.className = "idea-list";
-      list.append(...ideas.map((idea) => {
-        const row = document.createElement("label");
-        row.className = "filter";
-        const box = document.createElement("input");
-        box.type = "checkbox";
-        box.value = idea;
-        const tick = document.createElement("span");
-        tick.className = "tick";
-        tick.setAttribute("aria-hidden", "true");
-        row.append(box, tick, idea);
-        return row;
-      }));
-      group.append(summary, list);
-      return group;
+      const badge = document.createElement("span");
+      badge.className = "idea-badge";
+      tab.append(name, badge);
+      return tab;
     }));
   }
 
-  // ticks follow the card, so a typed goal that matches an idea shows as ticked too
+  function showIdeas(kind) {
+    ideaKind = kind;
+    ideaChips.replaceChildren(...IDEA_PACKS[kind].map((idea) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "idea-chip";
+      chip.dataset.idea = idea;
+      chip.textContent = idea;
+      return chip;
+    }));
+    syncIdeaTicks();
+  }
+
+  // chips and counts follow the card, so a typed goal that matches an idea shows as added too
   function syncIdeaTicks() {
     const onCard = new Set(state.squares.map((square) => square.text));
-    ideaGroups.querySelectorAll(".idea-group").forEach((group) => {
-      const boxes = [...group.querySelectorAll("input")];
-      boxes.forEach((box) => { box.checked = onCard.has(box.value); });
-      group.querySelector(".idea-count").textContent = `${boxes.filter((box) => box.checked).length} on card`;
+    ideaTabs.querySelectorAll(".idea-tab").forEach((tab) => {
+      const count = IDEA_PACKS[tab.dataset.kind].filter((idea) => onCard.has(idea)).length;
+      tab.querySelector(".idea-badge").textContent = count ? String(count) : "";
+      tab.setAttribute("aria-selected", String(tab.dataset.kind === ideaKind));
+    });
+    ideaChips.querySelectorAll(".idea-chip").forEach((chip) => {
+      chip.setAttribute("aria-pressed", String(onCard.has(chip.dataset.idea)));
     });
   }
 
-  ideaGroups.addEventListener("change", (event) => {
-    const box = event.target.closest("input");
-    if (!box) return;
-    const idea = box.value;
-    if (box.checked) {
-      const index = state.squares.findIndex((square, spot) => spot !== FREE && !square.text);
+  // randomize fills every square that's empty or holds an idea from the list with a random idea from any kind;
+  // goals someone typed and squares already stamped are left alone, so pressing it again just re-rolls
+  const ALL_IDEAS = [...new Set(Object.values(IDEA_PACKS).flat())];
+  document.getElementById("randomize").addEventListener("click", () => {
+    const listed = new Set(ALL_IDEAS);
+    const open = state.squares
+      .map((square, index) => index)
+      .filter((index) => index !== FREE && !state.squares[index].done && (!state.squares[index].text || listed.has(state.squares[index].text)));
+    if (!open.length) {
+      say("every square is your own goal or stamped already.");
+      return;
+    }
+    const kept = new Set(state.squares.filter((square, index) => !open.includes(index)).map((square) => square.text));
+    const pool = ALL_IDEAS.filter((idea) => !kept.has(idea));
+    for (let place = pool.length - 1; place > 0; place--) {
+      const swap = Math.floor(Math.random() * (place + 1));
+      [pool[place], pool[swap]] = [pool[swap], pool[place]];
+    }
+    open.forEach((index, turn) => { state.squares[index].text = pool[turn] || ""; });
+    save();
+    render();
+    say(`rolled ${open.length} random ${open.length === 1 ? "idea" : "ideas"}. tap any square to change it.`);
+  });
+
+  ideaTabs.addEventListener("click", (event) => {
+    const tab = event.target.closest(".idea-tab");
+    if (!tab) return;
+    showIdeas(tab.dataset.kind);
+    ideaChips.scrollLeft = 0;
+  });
+
+  ideaChips.addEventListener("click", (event) => {
+    const chip = event.target.closest(".idea-chip");
+    if (!chip) return;
+    const idea = chip.dataset.idea;
+    const square = state.squares.find((spot, index) => index !== FREE && spot.text === idea);
+    if (!square) {
+      const index = state.squares.findIndex((spot, place) => place !== FREE && !spot.text);
       if (index < 0) {
-        box.checked = false;
-        say("the card is full. untick an idea or clear a square to make room.");
+        say("the card is full. tap an added idea to take it off, or clear a square.");
         return;
       }
       state.squares[index].text = idea;
       say(`added “${idea}”.`);
+    } else if (square.done) {
+      say(`“${idea}” is already stamped, so it stays.`);
+      return;
     } else {
-      const square = state.squares.find((spot, index) => index !== FREE && spot.text === idea);
-      if (square && square.done) {
-        box.checked = true;
-        say(`“${idea}” is already stamped, so it stays.`);
-        return;
-      }
-      if (square) square.text = "";
+      square.text = "";
       say(`took off “${idea}”.`);
     }
     save();
@@ -676,8 +708,8 @@
   // a card that already has bingos shouldn't celebrate again every time it opens
   bingoCount = completedLines().length;
   applyInk(state.ink, false);
-  buildIdeaList();
-  syncIdeaTicks();
+  buildIdeaTabs();
+  showIdeas(ideaKind);
   setMode(mode);
   render();
 })();

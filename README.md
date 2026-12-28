@@ -2,7 +2,7 @@
 
 Make your own 2026 bingo card, then stamp it all year.
 
-- **Write:** tap a square and type a goal, or tick kinds of ideas (engineering, art, travel, cozy and more) to fill the empty squares. Untick one and its ideas come back off the card; goals you typed or stamped stay.
+- **Write:** tap a square and type a goal, tap ideas sorted by kind (engineering, art, travel, cozy and more), or randomize the empty squares. Goals you typed or stamped always stay.
 - **Stamp:** tap a goal when you do it. Five in a row, across, down or corner to corner, is a bingo.
 - **Decorate:** paste braille dot art (copied from a site like emojicombos.com) and it's stamped onto the paper in your ink, under the words so they stay readable. Drag, resize or turn each stamp.
 - **Ink:** six colors, each one color on white paper.
