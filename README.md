@@ -1,6 +1,6 @@
-# 2027 bingo
+# 2026 bingo
 
-Make your own 2027 bingo card, then stamp it all year.
+Make your own 2026 bingo card, then stamp it all year.
 
 - **Write:** tap a square and type a goal, or tick kinds of ideas (engineering, art, travel, cozy and more) to fill the empty squares. Untick one and its ideas come back off the card; goals you typed or stamped stay.
 - **Stamp:** tap a goal when you do it. Five in a row, across, down or corner to corner, is a bingo.

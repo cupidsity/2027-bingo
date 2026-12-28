@@ -1,6 +1,7 @@
 (() => {
   const SIZE = 5;
   const FREE = 12;
+  // the key keeps its first name so cards people already made still load
   const STORAGE_KEY = "bingo-2027";
   const MAX_LETTERS = 40;
 
@@ -619,7 +620,7 @@
     try {
       await document.fonts.ready;
       const blob = await storyPicture(stage);
-      const file = new File([blob], "2027-bingo.png", { type: "image/png" });
+      const file = new File([blob], "2026-bingo.png", { type: "image/png" });
       if (navigator.canShare && navigator.canShare({ files: [file] }) && matchMedia("(pointer: coarse)").matches) {
         await navigator.share({ files: [file] });
         say("");
@@ -629,7 +630,7 @@
         link.download = file.name;
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 4000);
-        say("saved as 2027-bingo.png");
+        say("saved as 2026-bingo.png");
       }
     } catch (problem) {
       if (problem && problem.name === "AbortError") say("");
