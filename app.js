@@ -21,12 +21,20 @@
   const packs = document.getElementById("packs");
   const packButtons = [...packs.querySelectorAll(".pack")];
   let pack = "mix";
+  const decoratePanel = document.getElementById("decorate");
+  const tray = document.getElementById("tray");
+  const dotStyles = document.getElementById("dot-styles");
+  const stickerLayer = document.getElementById("sticker-layer");
+  const stickerTools = document.getElementById("sticker-tools");
+  let dotStyle = "outline";
+  let selectedSticker = null;
   const themeColor = document.querySelector('meta[name="theme-color"]');
   let heartImage = "";
 
   const blankCard = () => ({
     player: "",
     ink: "cobalt",
+    stickers: [],
     squares: Array.from({ length: SIZE * SIZE }, (unused, index) => ({ text: "", done: index === FREE })),
   });
 
@@ -52,6 +60,7 @@
   const state = load();
   state.squares[FREE].done = true;
   if (!INKS.includes(state.ink)) state.ink = "cobalt";
+  if (!Array.isArray(state.stickers)) state.stickers = [];
   let mode = state.squares.some((square, index) => index !== FREE && square.text) ? "play" : "edit";
   let bingoCount = 0;
   let editing = null;
@@ -150,6 +159,8 @@
     document.querySelector(".sparkle-top").style.backgroundImage = `url(${Dither.sparkle(ink)})`;
     document.querySelector(".sparkle-side").style.backgroundImage = `url(${Dither.sparkle(ink, 22, 4)})`;
     themeColor.setAttribute("content", cssColor("--night"));
+    renderTray();
+    renderStickers();
     if (shouldRender) render();
   }
 
@@ -173,9 +184,16 @@
     modeButtons.forEach((button) => button.setAttribute("aria-checked", String(button.dataset.mode === mode)));
     shuffleButton.hidden = mode !== "edit";
     packs.hidden = mode !== "edit";
-    hint.textContent = mode === "edit"
-      ? "tap a square to write a goal. drag the card to tilt it."
-      : "tap a goal when you do it. get five in a row for bingo.";
+    decoratePanel.hidden = mode !== "decorate";
+    card.classList.toggle("decorating", mode === "decorate");
+    if (mode !== "decorate") selectSticker(null);
+    const hints = {
+      edit: "tap a square to write a goal. drag the card to tilt it.",
+      play: "tap a goal when you do it. get five in a row for bingo.",
+      decorate: "tap a design to add it, then drag it anywhere on the card.",
+    };
+    hint.textContent = hints[mode];
+    renderStickers();
   }
 
   function startEditing(cell) {
@@ -238,7 +256,7 @@
     const cell = event.target.closest(".square");
     if (!cell || dragMoved || event.target.closest(".square-edit")) return;
     if (mode === "edit") startEditing(cell);
-    else toggle(cell);
+    else if (mode === "play") toggle(cell);
   });
 
   modeButtons.forEach((button) => button.addEventListener("click", () => setMode(button.dataset.mode)));
@@ -287,13 +305,13 @@
   }
 
   card.addEventListener("pointerdown", (event) => {
-    if (reduceMotion.matches || event.target.closest(".square-edit, input")) return;
+    if (reduceMotion.matches || mode === "decorate" || event.target.closest(".square-edit, input")) return;
     dragStart = { x: event.clientX, y: event.clientY, id: event.pointerId };
     dragMoved = false;
   });
 
   card.addEventListener("pointermove", (event) => {
-    if (reduceMotion.matches) return;
+    if (reduceMotion.matches || mode === "decorate") return;
     if (dragStart && event.pointerId === dragStart.id) {
       const across = event.clientX - dragStart.x;
       const down = event.clientY - dragStart.y;
@@ -327,6 +345,178 @@
     if (event.pointerType === "mouse" && !dragStart) tilt(0, 0);
   });
 
+  // decorating: the tray shows every design in the chosen dot style, and stickers are placed on the card
+  // by their middle, as a share of the card's width and height, so they stay put at any screen size
+  function buildDotStyles() {
+    dotStyles.replaceChildren(...Stickers.styles.map((name) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "dot-style";
+      button.setAttribute("role", "radio");
+      button.dataset.style = name;
+      button.textContent = name;
+      button.addEventListener("click", () => chooseDotStyle(name));
+      return button;
+    }));
+    chooseDotStyle(dotStyle, true);
+  }
+
+  function chooseDotStyle(name, quietly) {
+    dotStyle = name;
+    dotStyles.querySelectorAll(".dot-style").forEach((button) => button.setAttribute("aria-checked", String(button.dataset.style === name)));
+    const sticker = state.stickers.find((item) => item.id === selectedSticker);
+    if (sticker && !quietly) {
+      sticker.style = name;
+      save();
+      renderStickers();
+    }
+    renderTray();
+  }
+
+  function renderTray() {
+    if (!tray) return;
+    const ink = cssColor("--ink");
+    tray.replaceChildren(...Stickers.shapes.map((shape) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "design";
+      button.setAttribute("aria-label", `add a ${shape}`);
+      const picture = document.createElement("img");
+      picture.alt = "";
+      picture.src = Stickers.draw(shape, dotStyle, ink);
+      button.append(picture);
+      button.addEventListener("click", () => addSticker(shape));
+      return button;
+    }));
+  }
+
+  function renderStickers() {
+    const ink = cssColor("--ink");
+    stickerLayer.replaceChildren(...state.stickers.map((sticker) => {
+      const piece = document.createElement("button");
+      piece.type = "button";
+      piece.className = "sticker";
+      piece.dataset.id = sticker.id;
+      piece.tabIndex = mode === "decorate" ? 0 : -1;
+      piece.setAttribute("aria-label", `${sticker.shape} sticker, ${sticker.style}`);
+      piece.style.left = `${sticker.x * 100}%`;
+      piece.style.top = `${sticker.y * 100}%`;
+      piece.style.setProperty("--size", sticker.size);
+      piece.style.setProperty("--turn", `${sticker.turn}deg`);
+      if (sticker.id === selectedSticker) piece.classList.add("selected");
+      const picture = document.createElement("img");
+      picture.alt = "";
+      picture.src = Stickers.draw(sticker.shape, sticker.style, ink);
+      piece.append(picture);
+      return piece;
+    }));
+  }
+
+  function selectSticker(id) {
+    selectedSticker = id;
+    stickerTools.hidden = !id;
+    stickerLayer.querySelectorAll(".sticker").forEach((piece) => piece.classList.toggle("selected", piece.dataset.id === id));
+    const sticker = state.stickers.find((item) => item.id === id);
+    if (sticker) chooseDotStyle(sticker.style, true);
+  }
+
+  function addSticker(shape) {
+    const sticker = {
+      id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      shape,
+      style: dotStyle,
+      x: 0.25 + Math.random() * 0.5,
+      y: 0.12 + Math.random() * 0.2,
+      size: 0.32,
+      turn: Math.round((Math.random() - 0.5) * 30),
+    };
+    state.stickers.push(sticker);
+    save();
+    renderStickers();
+    selectSticker(sticker.id);
+    say(`added a ${shape}. drag it where you want it.`);
+  }
+
+  function changeSticker(tool) {
+    const index = state.stickers.findIndex((item) => item.id === selectedSticker);
+    if (index < 0) return;
+    const sticker = state.stickers[index];
+    if (tool === "smaller") sticker.size = Math.max(0.1, sticker.size * 0.85);
+    if (tool === "bigger") sticker.size = Math.min(0.75, sticker.size * 1.18);
+    if (tool === "turn") sticker.turn = (sticker.turn + 15) % 360;
+    if (tool === "remove") {
+      state.stickers.splice(index, 1);
+      selectedSticker = null;
+      stickerTools.hidden = true;
+      say(`removed the ${sticker.shape}.`);
+    }
+    save();
+    renderStickers();
+  }
+
+  stickerTools.addEventListener("click", (event) => {
+    const button = event.target.closest(".tool");
+    if (button) changeSticker(button.dataset.tool);
+  });
+
+  // dragging a sticker: it follows the finger, and may hang a little past the card's edges
+  let stickerDrag = null;
+  stickerLayer.addEventListener("pointerdown", (event) => {
+    const piece = event.target.closest(".sticker");
+    if (!piece || mode !== "decorate") return;
+    event.preventDefault();
+    selectSticker(piece.dataset.id);
+    stickerDrag = { id: piece.dataset.id, piece, pointer: event.pointerId };
+    // capture keeps the drag going if the finger slides off the sticker; it can be refused, and the drag still works
+    try { piece.setPointerCapture(event.pointerId); } catch (problem) { /* keep dragging without it */ }
+  });
+
+  stickerLayer.addEventListener("pointermove", (event) => {
+    if (!stickerDrag || event.pointerId !== stickerDrag.pointer) return;
+    const box = card.getBoundingClientRect();
+    const sticker = state.stickers.find((item) => item.id === stickerDrag.id);
+    if (!sticker) return;
+    sticker.x = Math.max(-0.08, Math.min(1.08, (event.clientX - box.left) / box.width));
+    sticker.y = Math.max(-0.04, Math.min(1.04, (event.clientY - box.top) / box.height));
+    stickerDrag.piece.style.left = `${sticker.x * 100}%`;
+    stickerDrag.piece.style.top = `${sticker.y * 100}%`;
+  });
+
+  function endStickerDrag() {
+    if (!stickerDrag) return;
+    stickerDrag = null;
+    save();
+  }
+
+  stickerLayer.addEventListener("pointerup", endStickerDrag);
+  stickerLayer.addEventListener("pointercancel", endStickerDrag);
+
+  // with a keyboard: arrows nudge the chosen sticker, plus and minus resize it, delete removes it
+  stickerLayer.addEventListener("keydown", (event) => {
+    const piece = event.target.closest(".sticker");
+    if (!piece || mode !== "decorate") return;
+    selectSticker(piece.dataset.id);
+    const sticker = state.stickers.find((item) => item.id === piece.dataset.id);
+    const nudge = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.01], ArrowDown: [0, 0.01] }[event.key];
+    if (nudge) {
+      event.preventDefault();
+      sticker.x = Math.max(-0.08, Math.min(1.08, sticker.x + nudge[0]));
+      sticker.y = Math.max(-0.04, Math.min(1.04, sticker.y + nudge[1]));
+      save();
+      renderStickers();
+      stickerLayer.querySelector(`[data-id="${sticker.id}"]`)?.focus();
+    } else if (event.key === "+" || event.key === "=") {
+      changeSticker("bigger");
+      stickerLayer.querySelector(`[data-id="${sticker.id}"]`)?.focus();
+    } else if (event.key === "-") {
+      changeSticker("smaller");
+      stickerLayer.querySelector(`[data-id="${sticker.id}"]`)?.focus();
+    } else if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      changeSticker("remove");
+    }
+  });
+
   // save image: the card lies flat for the picture, then it's shared on phones or downloaded elsewhere
   saveButton.addEventListener("click", async () => {
     finishEditing(true);
@@ -336,11 +526,16 @@
     }
     saveButton.disabled = true;
     saveButton.textContent = "making it…";
+    const stage = document.querySelector(".stage");
     card.classList.add("capturing");
+    stage.classList.add("capturing");
+    // the picture maker draws placeholders even when css hides them, so an empty name is left blank instead
+    const placeholder = playerInput.placeholder;
+    playerInput.placeholder = "";
     tilt(0, 0);
     try {
       await document.fonts.ready;
-      const blob = await modernScreenshot.domToBlob(document.querySelector(".stage"), {
+      const blob = await modernScreenshot.domToBlob(stage, {
         scale: 3,
         backgroundColor: cssColor("--night"),
         type: "image/png",
@@ -362,6 +557,8 @@
       else say("couldn't make the picture. try a screenshot instead.");
     } finally {
       card.classList.remove("capturing");
+      stage.classList.remove("capturing");
+      playerInput.placeholder = placeholder;
       saveButton.disabled = false;
       saveButton.textContent = "save image";
     }
@@ -369,6 +566,7 @@
 
   // a card that already has bingos shouldn't celebrate again every time it opens
   bingoCount = completedLines().length;
+  buildDotStyles();
   applyInk(state.ink, false);
   choosePack("mix");
   setMode(mode);

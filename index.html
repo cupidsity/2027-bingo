@@ -24,6 +24,7 @@
         <span class="modes-pill" aria-hidden="true"></span>
         <button class="mode" role="radio" aria-checked="true" data-mode="edit">write</button>
         <button class="mode" role="radio" aria-checked="false" data-mode="play">stamp</button>
+        <button class="mode" role="radio" aria-checked="false" data-mode="decorate">decorate</button>
       </div>
     </div>
 
@@ -40,6 +41,11 @@
     </div>
 
     <button class="ghost" id="shuffle" type="button">fill empty squares</button>
+
+    <div class="decorate" id="decorate" hidden>
+      <div class="tray" id="tray" aria-label="designs to add"></div>
+      <div class="dot-styles" id="dot-styles" role="radiogroup" aria-label="dot style"></div>
+    </div>
 
     <div class="inks" role="radiogroup" aria-label="ink color">
       <button class="ink" role="radio" data-ink="cobalt" aria-label="cobalt" style="--swatch:#2440b8"><span></span></button>
@@ -78,11 +84,19 @@
         <p class="receipt-small receipt-thanks">thank you, see you in 2028</p>
         <div class="barcode" id="barcode" aria-hidden="true"></div>
       </article>
+      <div class="sticker-layer" id="sticker-layer"></div>
       <p class="bingo-stamp" id="bingo-stamp" aria-live="polite"></p>
       </div>
     </div>
 
     <p class="hint" id="hint">tap a square to write a goal. drag the card to tilt it.</p>
+
+    <div class="sticker-tools" id="sticker-tools" hidden>
+      <button class="ghost tool" type="button" data-tool="smaller">smaller</button>
+      <button class="ghost tool" type="button" data-tool="bigger">bigger</button>
+      <button class="ghost tool" type="button" data-tool="turn">turn</button>
+      <button class="ghost tool" type="button" data-tool="remove">remove</button>
+    </div>
 
     <div class="actions">
       <button class="primary" id="save" type="button">save image</button>
@@ -94,6 +108,7 @@
   <script src="vendor/modern-screenshot.js" defer></script>
   <script src="ideas.js" defer></script>
   <script src="dither.js" defer></script>
+  <script src="stickers.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>

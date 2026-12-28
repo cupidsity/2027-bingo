@@ -73,6 +73,7 @@ html {
 
 body {
   margin: 0;
+  overflow-x: clip;
   min-height: 100svh;
   color: var(--on-night);
   font-family: var(--mono);
@@ -152,7 +153,7 @@ button { touch-action: manipulation; cursor: pointer; }
   position: absolute;
   top: 4px;
   left: 4px;
-  width: calc(50% - 4px);
+  width: calc((100% - 8px) / 3);
   height: calc(100% - 8px);
   border-radius: 999px;
   background: var(--paper);
@@ -160,12 +161,13 @@ button { touch-action: manipulation; cursor: pointer; }
 }
 
 .modes[data-mode="play"] .modes-pill { transform: translateX(100%); }
+.modes[data-mode="decorate"] .modes-pill { transform: translateX(200%); }
 
 .mode {
   position: relative;
-  min-width: 6rem;
+  min-width: 5.5rem;
   min-height: 44px;
-  padding: 0 1.125rem;
+  padding: 0 .875rem;
   border: 0;
   border-radius: 999px;
   background: none;
@@ -596,6 +598,14 @@ button { touch-action: manipulation; cursor: pointer; }
 
 .card.capturing .player input::placeholder { color: transparent; }
 
+/* while saving, the picture gets room on every side, so stickers hanging off the paper aren't cut off;
+   the negative margins keep the card itself the same size */
+.stage.capturing {
+  width: calc(100% + 6rem);
+  margin: -2rem -3rem;
+  padding: 3rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: .01ms !important;
@@ -607,3 +617,112 @@ button { touch-action: manipulation; cursor: pointer; }
   .page { padding-top: 3.5rem; gap: 1.5rem; }
   .lede { font-size: 1rem; }
 }
+
+/* decorate: a tray of dithered designs, and dot styles to draw them in */
+.decorate {
+  display: grid;
+  gap: .5rem;
+  width: calc(100% + 2.25rem);
+  margin: -.375rem -1.125rem 0;
+}
+
+.decorate[hidden] { display: none; }
+
+.tray, .dot-styles {
+  display: flex;
+  gap: .5rem;
+  padding: .25rem 1.125rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tray::-webkit-scrollbar, .dot-styles::-webkit-scrollbar { display: none; }
+
+.design {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: var(--paper);
+  transition: transform .15s var(--ease);
+}
+
+.design img { width: 52px; height: 52px; }
+.design:active { transform: scale(.93); }
+
+.dot-style {
+  flex: none;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18);
+  color: var(--on-night);
+  font-size: .875rem;
+}
+
+.dot-style[aria-checked="true"] {
+  background: var(--paper);
+  color: var(--ink-deep);
+  box-shadow: none;
+}
+
+@media (min-width: 48rem) {
+  .decorate { width: 100%; margin: -.375rem 0 0; }
+  .tray, .dot-styles { flex-wrap: wrap; justify-content: center; padding: .25rem 0; overflow: visible; }
+}
+
+/* stickers sit on the card and may hang off the paper's edge; they only catch taps while decorating */
+.sticker-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.sticker {
+  position: absolute;
+  width: calc(var(--size) * 100%);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  transform: translate(-50%, -50%) rotate(var(--turn));
+  pointer-events: none;
+}
+
+.sticker img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.card.decorating .sticker {
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+
+.card.decorating .sticker.selected {
+  outline: 2px dashed var(--ink-deep);
+  outline-offset: 2px;
+}
+
+.card.capturing .sticker.selected { outline: none; }
+
+.sticker-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .5rem;
+}
+
+.sticker-tools[hidden] { display: none; }
+.tool { min-height: 44px; padding: 0 1rem; font-size: .875rem; }
