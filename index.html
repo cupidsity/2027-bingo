@@ -31,11 +31,13 @@
     <fieldset class="filters" id="filters">
       <legend class="visually-hidden">ideas to add to the card</legend>
       <div class="idea-head">
-        <p class="idea-hint">tap ideas to add them</p>
+        <button class="idea-toggle" id="idea-toggle" type="button" aria-expanded="false" aria-controls="idea-browser">browse ideas</button>
         <button class="ghost randomize" id="randomize" type="button">randomize</button>
       </div>
-      <div class="idea-tabs" id="idea-tabs" role="tablist" aria-label="kinds of ideas"></div>
-      <div class="idea-chips" id="idea-chips" role="tabpanel"></div>
+      <div class="idea-browser" id="idea-browser" hidden>
+        <div class="idea-tabs" id="idea-tabs" role="tablist" aria-label="kinds of ideas"></div>
+        <div class="idea-chips" id="idea-chips" role="tabpanel"></div>
+      </div>
     </fieldset>
 
     <div class="decorate" id="decorate" hidden>

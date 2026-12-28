@@ -334,6 +334,15 @@
     say(`rolled ${open.length} random ${open.length === 1 ? "idea" : "ideas"}. tap any square to change it.`);
   });
 
+  const ideaToggle = document.getElementById("idea-toggle");
+  const ideaBrowser = document.getElementById("idea-browser");
+  ideaToggle.addEventListener("click", () => {
+    const opening = ideaBrowser.hidden;
+    ideaBrowser.hidden = !opening;
+    ideaToggle.setAttribute("aria-expanded", String(opening));
+    ideaToggle.textContent = opening ? "hide ideas" : "browse ideas";
+  });
+
   ideaTabs.addEventListener("click", (event) => {
     const tab = event.target.closest(".idea-tab");
     if (!tab) return;
