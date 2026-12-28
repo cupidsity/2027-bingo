@@ -33,7 +33,6 @@
     player: "",
     ink: "cobalt",
     stickers: [],
-    designs: [],
 
     squares: Array.from({ length: SIZE * SIZE }, (unused, index) => ({ text: "", done: index === FREE })),
   });
@@ -62,7 +61,7 @@
   if (!INKS.includes(state.ink)) state.ink = "cobalt";
   // stickers from before pasting existed have no art, so they're dropped
   state.stickers = Array.isArray(state.stickers) ? state.stickers.filter((sticker) => typeof sticker.art === "string") : [];
-  if (!Array.isArray(state.designs)) state.designs = [];
+  delete state.designs;
   delete state.filters;
   let mode = state.squares.some((square, index) => index !== FREE && square.text) ? "play" : "edit";
   let bingoCount = 0;
@@ -187,7 +186,7 @@
     const hints = {
       edit: "tap a square to write a goal. drag the card to tilt it.",
       play: "tap a goal when you do it. get five in a row for bingo.",
-      decorate: "tap a design or paste your own. drag to move, drag the corner dot or pinch to resize.",
+      decorate: "tap a design to stamp it. drag to move, drag the corner dot or pinch to resize.",
     };
     hint.textContent = hints[mode];
     renderStickers();
@@ -425,19 +424,12 @@
     if (event.pointerType === "mouse" && !dragStart) tilt(0, 0);
   });
 
-  // decorating: designs come from dot art people paste (from emojicombos.com or anywhere), drawn in the card's ink.
+  // decorating: the starter dot-art designs are stamped in the card's ink.
   // stickers are placed by their middle, as a share of the card's width and height, so they stay put at any size
-  const MAX_DESIGNS = 24;
-  const pasteBox = document.getElementById("paste");
-  const addArtButton = document.getElementById("add-art");
 
   function renderTray() {
     const ink = cssColor("--ink");
-    // the starter designs come first, then anything pasted, newest first
-    const designs = [
-      ...STARTER_DESIGNS.map((design) => ({ art: design.art, label: `stamp ${design.label}` })),
-      ...state.designs.map((art, index) => ({ art, label: `stamp pasted design ${index + 1} again` })),
-    ];
+    const designs = STARTER_DESIGNS.map((design) => ({ art: design.art, label: `stamp ${design.label}` }));
     tray.replaceChildren(...designs.map(({ art, label }) => {
       const picture = Stickers.draw(art, ink);
       if (!picture) return document.createComment("empty design");
@@ -504,17 +496,6 @@
     say("stamped. drag it where you want it.");
   }
 
-  addArtButton.addEventListener("click", () => {
-    const art = Stickers.clean(pasteBox.value);
-    if (!Stickers.looksLikeDotArt(art)) {
-      say("that doesn't look like dot art. copy a design made of braille dots, like ⣿⣶⡀.");
-      return;
-    }
-    state.designs = [art, ...state.designs.filter((saved) => saved !== art)].slice(0, MAX_DESIGNS);
-    pasteBox.value = "";
-    addSticker(art);
-    renderTray();
-  });
 
   function changeSticker(tool) {
     const index = state.stickers.findIndex((item) => item.id === selectedSticker);
