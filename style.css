@@ -213,16 +213,60 @@ button { touch-action: manipulation; cursor: pointer; }
   font-size: .875rem;
 }
 
-.filter-list {
+.idea-groups {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 .75rem;
+  gap: .5rem;
+}
+
+.idea-group {
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14);
+}
+
+.idea-group summary {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 48px;
+  padding: 0 1rem;
+  color: var(--on-night);
+  font-size: .9375rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.idea-group summary::-webkit-details-marker { display: none; }
+
+.idea-group summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-left: .25rem;
+  border-right: 1.5px solid var(--on-night-soft);
+  border-bottom: 1.5px solid var(--on-night-soft);
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform .2s var(--ease);
+}
+
+.idea-group[open] summary::after { transform: rotate(-135deg) translateY(-2px); }
+
+.idea-count {
+  margin-left: auto;
+  color: var(--on-night-soft);
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.idea-list {
+  display: grid;
+  padding: 0 1rem .5rem;
 }
 
 .filter {
   display: flex;
   align-items: center;
-  gap: .625rem;
+  gap: .75rem;
   min-height: 44px;
   color: var(--on-night);
   font-size: .9375rem;
@@ -267,7 +311,7 @@ button { touch-action: manipulation; cursor: pointer; }
 }
 
 @media (min-width: 48rem) {
-  .filter-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .idea-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; }
 }
 
 /* ink swatches: round dots, the chosen one gets a ring */
@@ -525,13 +569,7 @@ button { touch-action: manipulation; cursor: pointer; }
   text-transform: lowercase;
 }
 
-.receipt-thanks { margin-bottom: 1rem; }
-
-.barcode {
-  height: 52px;
-  margin: 0 auto;
-  width: 86%;
-}
+.receipt-thanks { margin-bottom: .25rem; }
 
 /* dithered sparkles that spill over the paper's edge */
 .sparkle {
@@ -784,6 +822,30 @@ button { touch-action: manipulation; cursor: pointer; }
 }
 
 .card.capturing .sticker.selected { outline: none; }
+
+/* the resize handle: a round dot on the chosen sticker's corner, with a bigger invisible area to grab */
+.resize-handle {
+  position: absolute;
+  right: -11px;
+  bottom: -11px;
+  display: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 2px var(--ink-deep), 0 2px 6px rgba(4, 8, 30, .3);
+  pointer-events: auto;
+  cursor: nwse-resize;
+}
+
+.resize-handle::before {
+  content: "";
+  position: absolute;
+  inset: -11px;
+}
+
+.card.decorating .sticker.selected .resize-handle { display: block; }
+.card.capturing .resize-handle { display: none !important; }
 
 .sticker-tools {
   display: flex;

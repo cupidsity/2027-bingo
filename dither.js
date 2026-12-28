@@ -47,30 +47,5 @@ const Dither = (() => {
     });
   }
 
-  // barcode bars come from the player's name, so every card gets its own
-  function barcode(text, ink, width = 320, height = 52) {
-    const canvas = document.createElement("canvas");
-    const scale = 2;
-    canvas.width = width * scale;
-    canvas.height = height * scale;
-    const context = canvas.getContext("2d");
-    context.scale(scale, scale);
-    context.fillStyle = ink;
-    let seed = 2027;
-    for (const letter of text || "2027 bingo") seed = (seed * 31 + letter.charCodeAt(0)) >>> 0;
-    const next = () => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
-    let position = 0;
-    while (position < width) {
-      const bar = 1 + Math.floor(next() * 3.4);
-      const gap = 1 + Math.floor(next() * 2.6);
-      context.fillRect(position, 0, bar, height);
-      position += bar + gap;
-    }
-    return canvas.toDataURL("image/png");
-  }
-
-  return { sparkle, heart, barcode };
+  return { sparkle, heart };
 })();
